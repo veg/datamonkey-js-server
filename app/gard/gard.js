@@ -6,7 +6,8 @@ const config = require("../../lib/config"),
   code = require("../code").code,
   path = require("path"),
   utilities = require("../../lib/utilities"),
-  { partitionFor } = require("../../lib/partition");
+  { partitionFor } = require("../../lib/partition"),
+  publishedStore = require("../../lib/published-store");
 
 class gard extends hyphyJob {
   constructor(socket, stream, params) {
@@ -108,6 +109,13 @@ class gard extends hyphyJob {
       self.progress_fn = self.fn + ".GARD.progress";
       self.tree_fn = self.fn + ".tre";
       self.finalout_results_fn = self.fn + ".best-gard";
+    }
+
+    // A published result owns its id; never spawn over it.
+    if (!isCheckOnly && publishedStore.existsSync(self.id)) {
+      logger.warn("Job " + self.id + ": refusing spawn, id belongs to a published result");
+      if (self.socket) self.socket.emit("script error", { error: "duplicate job id", id: self.id });
+      return;
     }
 
     // Set treemode with default value
