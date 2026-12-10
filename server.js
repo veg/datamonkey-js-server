@@ -12,6 +12,7 @@ const config = require("./lib/config"),
   JobQueue = require(path.join(__dirname, "/lib/jobqueue.js")).JobQueue,
   logger = require("./lib/logger.js").logger,
   resultStore = require("./lib/result-store.js"),
+  publishHandler = require("./lib/publish-handler.js"),
   // Derive the CLI version from package.json so it can never drift (was
   // hardcoded to a stale "2.8.0").
   pkg = require("./package.json");
@@ -116,7 +117,12 @@ function registerHandlers() {
     // Read-only result fetch for permalinks (/results/<jobId> in DM3). Kept
     // apart from job:status, whose `not_found` tells a submitting client its
     // job was never accepted. See lib/result-store.js.
-    socket.on("result:get", resultStore.createResultGetHandler());
+    socket.on("result:get", resultStore.createResultGetHandler({ socket: socket }));
+
+    // Opt-in publishing of browser-made results (disabled unless
+    // publish_enabled is set). See lib/publish-handler.js.
+    socket.on("result:publish", publishHandler.createPublishHandler(socket));
+    socket.on("result:unpublish", publishHandler.createUnpublishHandler(socket));
 
     const r = new router.io(socket);
 
