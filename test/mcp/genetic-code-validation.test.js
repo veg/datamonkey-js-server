@@ -95,6 +95,20 @@ describe("NEXUS input", function () {
     expect(r.alignment_length).to.equal(30);
   });
 
+  it("rejects malformed NEXUS instead of passing it to the job", function () {
+    var head = "#NEXUS\nBEGIN DATA;\n";
+    var bad = {
+      "protein data type": head + "FORMAT DATATYPE=PROTEIN;\nMATRIX\na MKV\nb MKV\n;\nEND;",
+      "unequal lengths": head + "MATRIX\na ATGAAATAG\nb ATGAAA\n;\nEND;",
+      "unquoted name with a space": head + "MATRIX\nHomo sapiens ATGAAATAG\nPan ATGAAATAG\n;\nEND;",
+      "non-nucleotide characters": head + "MATRIX\na ATGxxTAG\nb ATGAAATAG\n;\nEND;",
+      "unterminated matrix": head + "MATRIX\na ATGAAATAG\nb ATGAAATAG\nEND;"
+    };
+    Object.keys(bad).forEach(function (k) {
+      expect(validation.validateAlignment(bad[k]).valid, k).to.be.false;
+    });
+  });
+
   it("applies the genetic code to NEXUS input too", function () {
     var lines = MT.split("\n");
     var nex = "#NEXUS\nBEGIN DATA;\nDIMENSIONS NTAX=8 NCHAR=600;\nFORMAT DATATYPE=DNA GAP=- MISSING=?;\nMATRIX\n";
