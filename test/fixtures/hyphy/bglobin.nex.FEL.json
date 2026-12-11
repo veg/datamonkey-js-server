@@ -440,7 +440,7 @@
     }
   },
  "input":{
-   "file name":"/home/sweaver/programming/hyphy-wasm-benchmark/data/bglobin.nex",
+   "file name":"bglobin.nex",
    "number of sequences":17,
    "number of sites":144,
    "partition count":1,
