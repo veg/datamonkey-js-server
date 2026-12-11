@@ -19,6 +19,12 @@ function collectRoutes() {
 }
 
 describe("routes: analysis route registry", function () {
+  // Some cases below swap ANALYSES entries for stubs; restore them so later
+  // test files (e.g. test/result-store.js) see the real analysis classes.
+  var original;
+  before(function () { original = routes.ANALYSES.map(function (e) { return e[1]; }); });
+  after(function () { routes.ANALYSES.forEach(function (e, i) { e[1] = original[i]; }); });
+
   it("registers all 18 analysis routes", function () {
     var r = collectRoutes();
     Object.keys(r).sort().should.eql([

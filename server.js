@@ -11,6 +11,8 @@ const config = require("./lib/config"),
   analysisRoutes = require("./lib/routes/analysis-routes.js"),
   JobQueue = require(path.join(__dirname, "/lib/jobqueue.js")).JobQueue,
   logger = require("./lib/logger.js").logger,
+  resultStore = require("./lib/result-store.js"),
+  publishHandler = require("./lib/publish-handler.js"),
   // Derive the CLI version from package.json so it can never drift (was
   // hardcoded to a stale "2.8.0").
   pkg = require("./package.json");
@@ -98,18 +100,7 @@ function registerHandlers() {
 
         if (jobData.status === "completed" && jobData.results) {
           // Results are stored as: {"results":"{ stringified JSON }","type":"completed"}
-          // We need to unwrap and parse the inner results string
-          try {
-            const parsedResults = JSON.parse(jobData.results);
-            if (parsedResults.results && typeof parsedResults.results === "string") {
-              response.results = JSON.parse(parsedResults.results);
-            } else {
-              response.results = parsedResults.results || parsedResults;
-            }
-          } catch (e) {
-            logger.error("Error parsing job results: " + e.message);
-            response.results = jobData.results;
-          }
+          response.results = resultStore.unwrapStoredResults(jobData.results);
         }
 
         if (jobData.error) {
@@ -122,6 +113,16 @@ function registerHandlers() {
         if (callback) callback({ status: "not_found" });
       });
     });
+
+    // Read-only result fetch for permalinks (/results/<jobId> in DM3). Kept
+    // apart from job:status, whose `not_found` tells a submitting client its
+    // job was never accepted. See lib/result-store.js.
+    socket.on("result:get", resultStore.createResultGetHandler({ socket: socket }));
+
+    // Opt-in publishing of browser-made results (disabled unless
+    // publish_enabled is set). See lib/publish-handler.js.
+    socket.on("result:publish", publishHandler.createPublishHandler(socket));
+    socket.on("result:unpublish", publishHandler.createUnpublishHandler(socket));
 
     const r = new router.io(socket);
 

@@ -564,16 +564,16 @@ describe("MCP tools – axomeme validation behavior", function () {
     expect(JSON.stringify(parsed.errors)).to.match(/reference_sequence/i);
   });
 
-  it("validate_alignment warns that axomeme ignores genetic_code", async function () {
+  it("validate_alignment refuses axomeme under a non-Universal genetic code", async function () {
     var result = await callTool(mcpServer, "validate_alignment", {
       analysis_type: "axomeme",
       alignment: CODON_ALIGNMENT,
       tree: TREE_WITH_LENGTHS,
-      params: { genetic_code: 4 }
+      params: { genetic_code: "Invertebrate-mtDNA" }
     });
     var parsed = JSON.parse(result.content[0].text);
-    expect(parsed.valid).to.be.true;
-    expect(JSON.stringify(parsed.warnings)).to.match(/universal/i);
+    expect(parsed.valid).to.be.false;
+    expect(JSON.stringify(parsed.errors)).to.match(/only supports the Universal/i);
   });
 });
 
