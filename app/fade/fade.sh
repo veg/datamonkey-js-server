@@ -41,6 +41,7 @@ LENGTH=$length_of_each_chain
 BURNIN=$number_of_burn_in_samples
 SAMPLES=$number_of_samples
 CONCENTRATION=$concentration_of_dirichlet_prior
+ROOT_NODE=$root_node
 FG_OPTION_NOT_ALL_SELECTED=5
 FG_OPTION_ALL_SELECTED=4
 
@@ -51,27 +52,35 @@ export HYPHY_PATH=$HYPHY_PATH
 trap 'echo "Error" > $STATUS_FILE; exit 1' ERR
 count=$(echo '(echo '$TREE_FN') | '$HYPHY' '$GETCOUNT'' 2> /dev/null)
 
+# FADE.bf needs a rooted tree. fade.js only sets root_node when the submitted
+# tree is unrooted; FADE.bf then roots it on that node (veg/hyphy#2050).
+ROOT_ARGS=()
+if [ -n "$ROOT_NODE" ]
+then
+  ROOT_ARGS=(--root "$ROOT_NODE")
+fi
+
 
 # Outer if then statment to deal with the different (reduced) menue options if variational bayes is selected as the posterior estimation method
 # The two inner if then statments to deal with the differnet order of the branch selection options depending on if all of the branches are selected as FG
-if [ $POSTERIORESTIMATIONMETHOD -eq 3 ]
+if [ "$POSTERIORESTIMATIONMETHOD" = "Variational-Bayes" ]
 then
-  if [ $count -eq 2]
+  if [ "$count" = "2" ]
   then
-    echo "$HYPHY LIBPATH=$HYPHY_PATH  $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE"
-    $HYPHY LIBPATH=$HYPHY_PATH ENV="TOLERATE_NUMERICAL_ERRORS=1;" $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE > $PROGRESS_FILE
+    echo "$HYPHY LIBPATH=$HYPHY_PATH  $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE ${ROOT_ARGS[*]}"
+    $HYPHY LIBPATH=$HYPHY_PATH ENV="TOLERATE_NUMERICAL_ERRORS=1;" $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE "${ROOT_ARGS[@]}" > $PROGRESS_FILE
   else
-    echo "$HYPHY LIBPATH=$HYPHY_PATH  $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE"
-    $HYPHY LIBPATH=$HYPHY_PATH ENV="TOLERATE_NUMERICAL_ERRORS=1;" $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE > $PROGRESS_FILE
+    echo "$HYPHY LIBPATH=$HYPHY_PATH  $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE ${ROOT_ARGS[*]}"
+    $HYPHY LIBPATH=$HYPHY_PATH ENV="TOLERATE_NUMERICAL_ERRORS=1;" $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE "${ROOT_ARGS[@]}" > $PROGRESS_FILE
   fi
 else
-  if [ $count -eq 2]
+  if [ "$count" = "2" ]
   then
-    echo "$HYPHY LIBPATH=$HYPHY_PATH  $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE"
-    $HYPHY LIBPATH=$HYPHY_PATH ENV="TOLERATE_NUMERICAL_ERRORS=1;" $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE > $PROGRESS_FILE
+    echo "$HYPHY LIBPATH=$HYPHY_PATH  $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE ${ROOT_ARGS[*]}"
+    $HYPHY LIBPATH=$HYPHY_PATH ENV="TOLERATE_NUMERICAL_ERRORS=1;" $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE "${ROOT_ARGS[@]}" > $PROGRESS_FILE
   else
-    echo "$HYPHY -i LIBPATH=$HYPHY_PATH  $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE"
-    $HYPHY LIBPATH=$HYPHY_PATH ENV="TOLERATE_NUMERICAL_ERRORS=1;" $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE > $PROGRESS_FILE
+    echo "$HYPHY -i LIBPATH=$HYPHY_PATH  $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE ${ROOT_ARGS[*]}"
+    $HYPHY LIBPATH=$HYPHY_PATH ENV="TOLERATE_NUMERICAL_ERRORS=1;" $FADE --alignment $FN --tree $TREE_FN --branches "All" --cache $CACHE_FILE --grid $GRIDPOINTS --model $SUBSTITUTIONMODEL --method $POSTERIORESTIMATIONMETHOD --chains $CHAINS --chain-length $LENGTH --burn-in $BURNIN --samples $SAMPLES --concentration_parameter $CONCENTRATION --output $RESULTS_FILE "${ROOT_ARGS[@]}" > $PROGRESS_FILE
   fi
 fi
 
