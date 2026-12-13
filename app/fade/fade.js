@@ -5,6 +5,7 @@ var config = require("../../config.json"),
   fs = require("fs"),
   path = require("path"),
   utilities = require("../../lib/utilities"),
+  resolveRoot = require("./root").resolveRoot,
   logger = require("../../lib/logger").logger;
 
 estimationMethod = {
@@ -45,6 +46,12 @@ var fade = function(socket, stream, params) {
     self.nj ||
     extractNexusTreeFromContent(self.stream) ||
     "";
+
+  // FADE needs a rooted tree. An unrooted one is rooted by FADE.bf on the
+  // user's chosen node (--root); without a usable choice the job is rejected
+  // below, before submission. The check runs on the exact text written to .tre.
+  self.root_check = resolveRoot(self.resolved_tree, self.params.analysis.root_node);
+  self.root_node = self.root_check.root || "";
 
   // FADE specific attributes
   self.substitution_model = model[self.params.analysis.substitution_model];
@@ -109,7 +116,8 @@ var fade = function(socket, stream, params) {
       ",length_of_each_chain=" + self.length_of_each_chain +
       ",number_of_burn_in_samples=" + self.number_of_burn_in_samples +
       ",number_of_samples=" + self.number_of_samples +
-      ",concentration_of_dirichlet_prior=" + self.concentration_of_dirichlet_prior,
+      ",concentration_of_dirichlet_prior=" + self.concentration_of_dirichlet_prior +
+      ",root_node=" + self.root_node,
       "--output=" + self.output_dir + "/fade_" + self.id + "_%j.out",
       "--error=" + self.output_dir + "/fade_" + self.id + "_%j.err",
       self.qsub_script
@@ -153,7 +161,9 @@ var fade = function(socket, stream, params) {
         ",number_of_samples=" +
         self.number_of_samples +
         ",concentration_of_dirichlet_prior=" +
-        self.concentration_of_dirichlet_prior,
+        self.concentration_of_dirichlet_prior +
+        ",root_node=" +
+        self.root_node,
       "-o",
       self.output_dir,
       "-e",
@@ -177,6 +187,13 @@ var fade = function(socket, stream, params) {
 
   // Ensure the progress file exists
   fs.openSync(self.progress_fn, "w");
+
+  if (self.root_check.error) {
+    logger.warn("FADE job " + self.id + ": rejected before submission: " + self.root_check.error);
+    try { fs.writeFileSync(self.status_fn, "Error"); } catch (e) {}
+    if (self.socket) { self.socket.emit("script error", { error: self.root_check.error }); }
+    return; // do not submit
+  }
 
   logger.info("FADE job " + self.id + ": Initializing job");
   self.init();
