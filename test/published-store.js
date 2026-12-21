@@ -41,7 +41,10 @@ describe("published results: store", function () {
     const got = await store.getPublished(id, { dir: dir });
     got.results.should.eql(JSON.parse(JSON_TEXT));
     got.method.should.equal("fel");
-    Date.parse(got.expiresAt).should.be.above(Date.now() + 364 * 86400 * 1000);
+    // Relative to the retention in force, so a deployment's own config does not fail the test.
+    const days = store.retentionDays({});
+    Date.parse(got.expiresAt).should.be.above(Date.now() + (days - 1) * 86400 * 1000);
+    Date.parse(got.expiresAt).should.be.belowOrEqual(Date.now() + days * 86400 * 1000);
   });
 
   it("never overwrites an existing record", async function () {
