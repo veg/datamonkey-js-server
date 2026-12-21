@@ -75,6 +75,16 @@ describe("published results: validation", function () {
     r.reason.should.match(/analysis\.info/);
   });
 
+  it("accepts both headers HyPhy has used for Contrast-FEL", function () {
+    const doc = JSON.parse(read("CD2.FEL.json"));
+    ["Contrast-FEL (Fixed Effects Likelihood) investigates", "FEL-contrast (Fixed Effects Likelihood) investigates"].forEach(function (info) {
+      doc.analysis.info = info;
+      validate("contrast-fel", JSON.stringify(doc)).ok.should.equal(true);
+    });
+    doc.analysis.info = "FEL (Fixed Effects Likelihood) estimates";
+    validate("contrast-fel", JSON.stringify(doc)).reason.should.match(/analysis\.info/);
+  });
+
   it("rejects a result missing analysis.info or input", function () {
     const doc = JSON.parse(read("CD2.FEL.json"));
     delete doc.analysis;
