@@ -57,5 +57,6 @@
   "publish_rate_per_hour"      : 10,
   "publish_rate_per_day"       : 30,
   "publish_bytes_per_day"      : 104857600,
-  "trusted_proxies"            : ["127.0.0.1", "::1"]
+  "trusted_proxies"            : ["127.0.0.1", "::1"],
+  "rest_api_enabled"       : false
 }

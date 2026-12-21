@@ -34,6 +34,11 @@
 - `spawnAnalysis` in `lib/mcp/spawn-helpers.js` bridges MCP tool calls to the existing analysis constructors.
 - **Restart a long-lived MCP server after deploying.** Node caches `require`d modules for the process lifetime, so descriptor and model changes are silently ignored by a running stdio/HTTP server while shell-script changes (read at exec time) still apply. The partial update looks like a bug in the change itself — a job spawned through a stale server will use old export keys against a new script.
 
+### REST API v1
+
+- `lib/rest-api/` is a DM2-compatible HTTP API (`/api/v1/submit`, `status`, `results`, API keys) mounted on the MCP port only when `rest_api_enabled` is `true` (default off). Reference: `docs/rest-api.md`.
+- It shares `lib/mcp/job-service.js` with the MCP tools: validation, payload building (`spawnAnalysis`) and result unwrapping live there, so change them there, not in either transport.
+
 ### AxoMEME
 
 - AxoMEME is NOT a HyPhy method — it is an ONNX neural surrogate for MEME (`lib/axomeme/`), run as a Node CLI behind the standard job lifecycle (no `.bf`, no MPI).
