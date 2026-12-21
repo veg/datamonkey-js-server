@@ -163,7 +163,10 @@ describe("result permalinks: result-store", function () {
         "fel-1700000000000-abc123def",
         "6841d8a561d909c828a1016a",
         "nosuch-" + crypto.randomUUID(),
-        "fel-" + crypto.randomUUID().replace(/-4/, "-1"),
+        // A v1-shaped id. The version nibble is replaced by position: replacing the
+        // first "-4" also matched a second group that happened to start with 4,
+        // which left a valid v4 id and failed this case about one run in sixteen.
+        "fel-" + crypto.randomUUID().replace(/^(.{14})4/, "$11"),
         "",
         null,
         undefined,
