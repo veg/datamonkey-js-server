@@ -48,5 +48,14 @@
   "difFubar_memory"        : "32GB",
   "julia_path"             : "/usr/local/bin/julia",
   "julia_project"          : "./.julia_env",
-  "mcp_port"               : 7016
+  "mcp_port"               : 7016,
+  "publish_enabled"            : false,
+  "published_results_dir"      : "/var/lib/datamonkey/published",
+  "published_retention_days"   : 365,
+  "published_max_bytes"        : 16777216,
+  "published_total_max_bytes"  : 10737418240,
+  "publish_rate_per_hour"      : 10,
+  "publish_rate_per_day"       : 30,
+  "publish_bytes_per_day"      : 104857600,
+  "trusted_proxies"            : ["127.0.0.1", "::1"]
 }
