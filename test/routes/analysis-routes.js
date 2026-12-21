@@ -59,15 +59,28 @@ describe("routes: analysis route registry", function () {
     should(originalJob.tree).equal(undefined);
   });
 
-  it("does NOT merge tree for bgm (mergeTree:false)", function () {
+  // BGM used to be registered with mergeTree:false, so the client's tree never
+  // reached the descriptor and the job ran with an empty tree file.
+  it("merges the tree for bgm", function () {
     var captured;
     routes.ANALYSES.forEach(function (e) {
       if (e[0] === "bgm") e[1] = function (s, stream, jobParams) { captured = jobParams; };
     });
     var r = collectRoutes();
     r.bgm.spawn("STREAM", { job: { id: "J2", bar: 2 }, tree: "(C,D);" });
-    should(captured.tree).equal(undefined);
+    captured.tree.should.equal("(C,D);");
     captured.bar.should.equal(2);
+  });
+
+  it("does NOT merge tree for difFubar (mergeTree:false)", function () {
+    var captured;
+    routes.ANALYSES.forEach(function (e) {
+      if (e[0] === "difFubar") e[1] = function (s, stream, jobParams) { captured = jobParams; };
+    });
+    var r = collectRoutes();
+    r.difFubar.spawn("STREAM", { job: { id: "J3", bar: 3 }, tree: "(C,D);" });
+    should(captured.tree).equal(undefined);
+    captured.bar.should.equal(3);
   });
 
   it("emits a script error and does not construct when params.job is missing", function () {
