@@ -37,6 +37,8 @@ Site-specific settings go in `app/cluster-env.local.sh` (gitignored; start from 
 
 The method name is the same prefix used by `<method>_procs`: the descriptor `type` for factory analyses (`fel`, `meme`, `cfel`, `bstill`, and so on), plus `gard` and `difFubar` (camelCase). One exception: bstill uses `fubar_procs` for its process count, but its partition key is still `bstill_partition`. Every `*_partition` key must be a non-empty string; the config loader rejects anything else at startup. The partition only matters for `submit_type: "slurm"`.
 
+**Per-source QOS.** `slurm_qos_by_source` maps a submission source (`web`, `mcp`, `api`) to a SLURM QOS, for example `{ "api": "dm-api" }` to run REST API jobs under their own QOS (`lib/submission-source.js`, and "Scheduling API jobs separately" in `docs/rest-api.md`). Sources without an entry are submitted without `--qos`.
+
 Every live srun line uses the same idiom, written out literally:
 
     srun --mpi=$MPI_TYPE -n N /usr/bin/env LD_LIBRARY_PATH="$MPI_LIB_PATH:$LD_LIBRARY_PATH" $HYPHY ...

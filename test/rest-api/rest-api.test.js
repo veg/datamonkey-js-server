@@ -349,7 +349,8 @@ describe("REST API v1", function () {
           { api_key: apiKey, method: "SLAC", alignment: ALIGNMENT, nwk_tree: TREE, gencodeid: 0 });
         expect(r.status).to.equal(200);
         expect(r.json.id).to.equal("112233445566778899aabbcc");
-        expect(calls[0]).to.deep.equal(["slac", ALIGNMENT, TREE, { gencodeid: 0 }]);
+        // The last argument is the submission source, which routes API jobs to their own SLURM QOS.
+        expect(calls[0]).to.deep.equal(["slac", ALIGNMENT, TREE, { gencodeid: 0 }, "api"]);
       } finally {
         spawnHelpers.spawnAnalysis = orig;
       }

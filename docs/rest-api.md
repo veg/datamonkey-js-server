@@ -36,6 +36,31 @@ proxy's address.
 Limits are counted in redis, so they are shared by all workers and survive
 restarts. API keys are stored as SHA-256 hashes.
 
+### Scheduling API jobs separately
+
+Jobs submitted through this API carry the submission source `api` (the web
+application submits as `web`, MCP as `mcp`). The source is always recorded as
+the scheduler job comment, `source=api`. Under SLURM it can also select a QOS,
+so API jobs can be capped, prioritised and reported apart from interactive
+ones:
+
+```json
+"slurm_qos_by_source": { "api": "dm-api" }
+```
+
+With this set, API jobs are submitted with `--qos=dm-api`; every other source
+keeps the association's default QOS. The QOS has to exist and be allowed for
+the account the server submits as, or `sbatch` rejects the job:
+
+```sh
+sacctmgr add qos dm-api GrpTRES=cpu=512
+sacctmgr modify user <service user> set qos+=dm-api
+```
+
+Then `squeue --qos=dm-api` and `sacct --qos=dm-api` list API jobs only, and
+`sacctmgr modify qos dm-api set ...` changes their limits without a server
+restart. A value that is not a plain QOS name is ignored.
+
 ## Authentication
 
 Send the key as `X-API-Key: <key>`, `Authorization: Bearer <key>`, or
