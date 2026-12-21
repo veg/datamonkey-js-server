@@ -29,8 +29,9 @@ All keys are optional except `rest_api_enabled`.
 | `rest_api_open_issuance` | `false` | Allow `issueKey` with neither of the above (per-IP limit only). |
 
 `issueKey` answers 503 until one of the last three is configured. Per-IP limits
-use `req.ip`; when the server runs behind a proxy, configure Express
-`trust proxy` or every client shares the proxy's address.
+use `req.ip`. Behind a reverse proxy, list the proxy's address in
+`trusted_proxies` (default: loopback only); otherwise every client shares the
+proxy's address.
 
 Limits are counted in redis, so they are shared by all workers and survive
 restarts. API keys are stored as SHA-256 hashes.

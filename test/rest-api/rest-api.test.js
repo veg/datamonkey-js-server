@@ -5,7 +5,7 @@ const path = require("path");
 const http = require("http");
 const express = require("express");
 
-const { createRestApiRouter, buildSubmission, resolveSettings } = require("../../lib/rest-api");
+const { createRestApiRouter, buildSubmission, resolveSettings, trustProxySetting } = require("../../lib/rest-api");
 const keys = require("../../lib/rest-api/keys");
 const spawnHelpers = require("../../lib/mcp/spawn-helpers");
 const jobService = require("../../lib/mcp/job-service");
@@ -43,6 +43,7 @@ function fakeRedis(store) {
 
 function startServer(redis, config, spawn, extra) {
   const app = express();
+  app.set("trust proxy", trustProxySetting(config));
   app.use("/api/v1", createRestApiRouter(Object.assign({
     config: Object.assign({ rest_api_enabled: true }, config || {}),
     redis: redis,
@@ -199,6 +200,30 @@ describe("REST API v1", function () {
       expect((await call(server, "POST", "/api/v1/issueKey", {})).status).to.equal(200);
       expect((await call(server, "POST", "/api/v1/issueKey", {})).status).to.equal(200);
       expect((await call(server, "POST", "/api/v1/issueKey", {})).status).to.equal(429);
+    });
+
+    it("counts clients behind a trusted proxy separately", async function () {
+      await new Promise((r) => server.close(r));
+      server = await startServer(redis, { rest_api_open_issuance: true, rest_api_issue_per_hour_per_ip: 1 }, fakeSubmit);
+      const from = (ip) => call(server, "POST", "/api/v1/issueKey", {}, { "X-Forwarded-For": ip });
+      expect((await from("203.0.113.5")).status).to.equal(200);
+      expect((await from("203.0.113.6")).status).to.equal(200);
+      expect((await from("203.0.113.5")).status).to.equal(429);
+    });
+
+    it("ignores X-Forwarded-For from a peer that is not a trusted proxy", async function () {
+      await new Promise((r) => server.close(r));
+      server = await startServer(redis, { rest_api_open_issuance: true, rest_api_issue_per_hour_per_ip: 1, trusted_proxies: ["10.9.9.9"] }, fakeSubmit);
+      const from = (ip) => call(server, "POST", "/api/v1/issueKey", {}, { "X-Forwarded-For": ip });
+      expect((await from("203.0.113.5")).status).to.equal(200);
+      expect((await from("203.0.113.6")).status).to.equal(429);
+    });
+
+    it("derives the trust-proxy setting from trusted_proxies", function () {
+      expect(trustProxySetting({})).to.equal("loopback");
+      expect(trustProxySetting({ trusted_proxies: [] })).to.equal("loopback");
+      expect(trustProxySetting({ trusted_proxies: ["127.0.0.1", " 10.0.0.2 "] })).to.deep.equal(["127.0.0.1", "10.0.0.2"]);
+      expect(trustProxySetting({ trusted_proxies: "127.0.0.1,10.0.0.2" })).to.deep.equal(["127.0.0.1", "10.0.0.2"]);
     });
 
     it("verifies a reCAPTCHA token when a secret is configured", async function () {
