@@ -429,6 +429,13 @@ describe("REST API v1", function () {
       expect(r.status).to.equal(200);
       expect(r.json.methods.map((m) => m.method)).to.have.members(Object.keys(spawnHelpers.analysisInfo));
     });
+
+    it("can be read cross-origin, and is the only route that can", async function () {
+      const r = await call(server, "GET", "/api/v1/methods");
+      expect(r.headers["access-control-allow-origin"]).to.equal("*");
+      const s = await call(server, "GET", "/api/v1/status?id=nope");
+      expect(s.headers).to.not.have.property("access-control-allow-origin");
+    });
   });
 
   describe("buildSubmission", function () {
