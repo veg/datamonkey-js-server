@@ -264,6 +264,9 @@ axomeme.prototype.validateParameters = function () {
     errors: errors,
   });
 
+  // See hyphyJob.prototype.validateParameters: release the subscriber, since
+  // the stub socket's disconnect() does not emit "disconnect".
+  if (self.client_socket) self.client_socket.close();
   self.socket.disconnect();
 };
 
