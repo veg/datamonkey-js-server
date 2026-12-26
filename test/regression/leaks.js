@@ -15,7 +15,9 @@ var should  = require('should'),
     EventEmitter = require('events').EventEmitter,
     redisClient = require(__dirname + '/../../lib/redis-client.js'),
     cs      = require(__dirname + '/../../lib/clientsocket.js'),
-    jobRegistry = require(__dirname + '/../../lib/jobregistry.js');
+    jobRegistry = require(__dirname + '/../../lib/jobregistry.js'),
+    hyphyJob = require(__dirname + '/../../app/hyphyjob.js').hyphyJob,
+    slurmStateKey = require(__dirname + '/../../lib/jobstatus.js').slurmStateKey;
 
 // A stand-in for a socket.io socket: just needs .id, .on, .emit.
 function fakeSocket(id) {
@@ -90,6 +92,125 @@ describe('regression: resource leaks', function () {
           });
         }, 400);
       }, 300);
+    });
+  });
+
+  // ---- Subscriber released on a terminal packet, without a disconnect -------
+  // Jobs submitted through MCP or the REST API use a stub socket that never
+  // emits "disconnect", so the #397 disconnect hook never ran for them and
+  // every such job held a pub/sub connection until the process restarted.
+  describe('ClientSocket releases its subscriber on a terminal packet', function () {
+    this.timeout(10000);
+
+    ['completed', 'script error'].forEach(function (type) {
+      it('"' + type + '" releases the subscriber with the socket still open', function (done) {
+        var channel = 'regr-terminal-' + type.replace(' ', '-') + '-' + process.pid;
+        var sock = fakeSocket('s-' + type);
+        var received = [];
+        sock.on(type, function (packet) { received.push(packet); });
+        var client = new cs.ClientSocket(sock, channel);
+
+        setTimeout(function () {
+          subscriberCount(channel, function (during) {
+            during.should.equal(1);
+            redisClient.client.publish(channel, JSON.stringify({ type: type, id: channel }));
+            setTimeout(function () {
+              subscriberCount(channel, function (after) {
+                received.length.should.equal(1); // delivered before release
+                after.should.equal(0);
+                client._closed.should.be.true();
+                done();
+              });
+            }, 400);
+          });
+        }, 400);
+      });
+    });
+
+    it('keeps the subscriber across non-terminal packets', function (done) {
+      var channel = 'regr-nonterminal-' + process.pid;
+      var sock = fakeSocket('s-nonterminal');
+      var client = new cs.ClientSocket(sock, channel);
+      setTimeout(function () {
+        redisClient.client.publish(channel, JSON.stringify({ type: 'status update', id: channel }));
+        setTimeout(function () {
+          subscriberCount(channel, function (n) {
+            n.should.equal(1);
+            client._closed.should.be.false();
+            client.close();
+            done();
+          });
+        }, 400);
+      }, 400);
+    });
+  });
+
+  // ---- hyphyJob terminal paths release the subscriber themselves ------------
+  // Backstop for a terminal packet the ClientSocket never sees (publish failed,
+  // or an override that delivers results without publishing).
+  describe('hyphyJob terminal paths release the subscriber', function () {
+    this.timeout(5000);
+    var savedGrace;
+    before(function () {
+      savedGrace = hyphyJob.SUBSCRIBER_RELEASE_GRACE_MS;
+      hyphyJob.SUBSCRIBER_RELEASE_GRACE_MS = 10;
+    });
+    after(function () { hyphyJob.SUBSCRIBER_RELEASE_GRACE_MS = savedGrace; });
+
+    function fakeJob(id) {
+      var job = Object.create(hyphyJob.prototype);
+      job.id = id;
+      job.type = 'regr';
+      job.closed = 0;
+      job.client_socket = { close: function () { job.closed++; } };
+      job.std_err = job.std_out = job.progress_fn = '/nonexistent/regr-' + id;
+      return job;
+    }
+
+    function cleanup(id) { return redisClient.client.del(id); }
+
+    it('finalizeCompletion (completed, failed, cancelled-by-scheduler)', function (done) {
+      var id = 'regr-finalize-' + process.pid;
+      var job = fakeJob(id);
+      job.finalizeCompletion({ status: 'completed' }, undefined);
+      setTimeout(function () {
+        job.closed.should.equal(1);
+        cleanup(id).then(function () { done(); }, done);
+      }, 300);
+    });
+
+    it('onError (script error, user cancel)', function (done) {
+      var id = 'regr-onerror-' + process.pid;
+      var job = fakeJob(id);
+      job.onError('regression test');
+      setTimeout(function () {
+        job.closed.should.equal(1);
+        cleanup(id).then(function () { done(); }, done);
+      }, 300);
+    });
+
+    it('check-only validation', function () {
+      var job = fakeJob('regr-validate-' + process.pid);
+      job.params = { analysis_type: 'x', genetic_code: 'y' };
+      job.socket = fakeSocket('s-validate');
+      job.socket.disconnect = function () {}; // like the MCP/REST stub
+      job.validateParameters();
+      job.closed.should.equal(1);
+    });
+  });
+
+  // ---- sacct "CANCELLED by <uid>" is a terminal state -----------------------
+  // A job cancelled while pending is reported by sacct as "CANCELLED by <uid>".
+  // Looked up verbatim it fell through to "queued", so the watcher polled it
+  // forever and the job never reached a terminal path.
+  describe('SLURM state normalisation', function () {
+    it('reduces decorated states to the bare state name', function () {
+      slurmStateKey('CANCELLED by 1001').should.equal('CANCELLED');
+      slurmStateKey('CANCELLED+').should.equal('CANCELLED');
+      slurmStateKey(' RUNNING\n').should.equal('RUNNING');
+      slurmStateKey('completed').should.equal('COMPLETED');
+      slurmStateKey('').should.equal('');
+      slurmStateKey(undefined).should.equal('');
     });
   });
 

@@ -118,6 +118,28 @@ hyphyJob.prototype.attachSocket = function() {
   self.client_socket = new cs.ClientSocket(self.socket, self.id);
 };
 
+// How long a terminal job keeps its subscriber after the terminal writes
+// settle. The ClientSocket normally closes itself as soon as it relays the
+// terminal packet; this is the backstop for when it never sees one (publish
+// failed, or an override such as hivtrace delivers results without
+// publishing). The grace period lets an in-flight terminal packet reach the
+// socket before the subscriber goes away.
+hyphyJob.SUBSCRIBER_RELEASE_GRACE_MS = 30 * 1000;
+
+/**
+ * Release this job's Redis pub/sub subscriber once the job is terminal.
+ * Idempotent: ClientSocket.close() ignores repeat calls.
+ */
+hyphyJob.prototype.releaseSubscriber = function() {
+  const self = this;
+  const client_socket = self.client_socket;
+  if (!client_socket) return;
+  const timer = setTimeout(function() {
+    client_socket.close();
+  }, hyphyJob.SUBSCRIBER_RELEASE_GRACE_MS);
+  if (timer && typeof timer.unref === "function") timer.unref();
+};
+
 // Can either initialize a new job or check on previous one
 hyphyJob.prototype.init = function() {
   const self = this;
@@ -393,11 +415,15 @@ hyphyJob.prototype.finalizeCompletion = function(hashFields, publishPacket) {
   if (publishPacket !== undefined) {
     writes.push(client.publish(self.id, publishPacket));
   }
-  Promise.all(writes).catch(function(err) {
-    logger.error(
-      `[REDIS] Terminal completion write failed for job ${self.id} - job may be left as a zombie: ${err.message}`
-    );
-  });
+  Promise.all(writes)
+    .catch(function(err) {
+      logger.error(
+        `[REDIS] Terminal completion write failed for job ${self.id} - job may be left as a zombie: ${err.message}`
+      );
+    })
+    .then(function() {
+      self.releaseSubscriber();
+    });
   // Drop the finished job from the live registry.
   jobRegistry.unregister(self.id);
 };
@@ -618,11 +644,15 @@ hyphyJob.prototype.onError = function(error) {
       // TTL must be set here too or errored job hashes leak forever. Shorter
       // window than completed jobs — nobody polls a failed job.
       expireTerminal(self.id, self.torque_id)
-    ]).catch(function(err) {
-      logger.error(
-        `[REDIS] Terminal error write failed for job ${self.id} - job may be left as a zombie: ${err.message}`
-      );
-    });
+    ])
+      .catch(function(err) {
+        logger.error(
+          `[REDIS] Terminal error write failed for job ${self.id} - job may be left as a zombie: ${err.message}`
+        );
+      })
+      .then(function() {
+        self.releaseSubscriber();
+      });
     jobRegistry.unregister(self.id);
     // redis@5 lLen returns a promise instead of taking an (err, n) callback.
     client.lLen("active_jobs").then(function(n) {
@@ -715,7 +745,10 @@ hyphyJob.prototype.validateParameters = function() {
     errors: errors
   });
   
-  // Disconnect after validation
+  // Disconnect after validation. A check-only run never publishes anything,
+  // and the MCP/REST stub socket's disconnect() does not emit "disconnect",
+  // so release the subscriber explicitly.
+  if (self.client_socket) self.client_socket.close();
   self.socket.disconnect();
 };
 
