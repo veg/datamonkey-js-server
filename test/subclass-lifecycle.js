@@ -366,8 +366,11 @@ describe("gard/hivtrace subclass lifecycle (#453)", function() {
     seeded.push(id);
     seeded.push(torque_id);
 
-    // Simulate a prior terminal transition: both hashes exist and carry a ttl
-    client.hset(id, "status", "completed", function() {
+    // Simulate a prior terminal transition: both hashes exist and carry a ttl.
+    // A resubmission writes params (spawn/init) before the job is created, so
+    // the resurrected hash carries them; without params it would be an orphan
+    // (see redis-ttl-orphan.js).
+    client.hset(id, "params", "{}", "status", "completed", function() {
       client.hset(torque_id, "datamonkey_id", id, function() {
         client.expire(id, 600, function() {
           client.expire(torque_id, 600, function() {

@@ -131,12 +131,51 @@ describe("orphaned job hashes get the terminal TTL", function() {
       });
     });
 
-    it("onJobCreated on an expired job hash leaves it with a TTL", function(done) {
+    it("onJobCreated on an expired job leaves the job and scheduler-id hashes with a TTL", function(done) {
       var id = key("created");
-      job(id).onJobCreated({ torque_id: "orphan-torque-" + suffix, status: "running", scheduler: "slurm" });
+      var torque = "orphan-torque-created-" + suffix;
+      keys.push(torque);
+      job(id).onJobCreated({ torque_id: torque, status: "running", scheduler: "slurm" });
       settle(function() {
         ttl(id, function(t) {
           t.should.be.within(1, redisTtl.TERMINAL_TTL_SECONDS);
+          ttl(torque, function(tt) {
+            tt.should.be.within(1, redisTtl.TERMINAL_TTL_SECONDS);
+            done();
+          });
+        });
+      });
+    });
+
+    it("onJobCreated for a live job leaves both hashes without a TTL", function(done) {
+      var id = key("created-live");
+      var torque = "orphan-torque-live-" + suffix;
+      keys.push(torque);
+      client.hset(id, "params", "{}", function() {
+        job(id).onJobCreated({ torque_id: torque, status: "queued", scheduler: "slurm" });
+        settle(function() {
+          ttl(id, function(t) {
+            t.should.equal(-1);
+            ttl(torque, function(tt) {
+              tt.should.equal(-1);
+              done();
+            });
+          });
+        });
+      });
+    });
+
+    it("a checkOnly poll does not recreate an expired job hash with its params", function(done) {
+      var id = key("checkonly");
+      var j = job(id);
+      j.params = { checkOnly: true, torque_id: "orphan-torque-poll-" + suffix };
+      j.attachSocket = function() {};
+      j.checkJob = function() {};
+      j.init();
+      settle(function() {
+        client.exists(id, function(err, n) {
+          should.not.exist(err);
+          n.should.equal(0);
           done();
         });
       });

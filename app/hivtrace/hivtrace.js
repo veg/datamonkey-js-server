@@ -396,6 +396,8 @@ hivtrace.prototype.onJobCreated = function(torque_id) {
   client.publish(self.id, str_redis_packet);
   client.hset(self.torque_id, "datamonkey_id", self.id);
   client.hset(self.torque_id, "type", self.type);
+  // See hyphyJob.onJobCreated: no TTL-less hashes for a job already expired.
+  redisTtl.expireIfOrphaned(client, self.id, self.torque_id);
   self.push_job_once(self.id);
 };
 
