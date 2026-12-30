@@ -284,10 +284,13 @@ hivtrace.prototype.onStatusUpdate = function(data, index) {
     //  'msg'    : msg
     //}
 
-    var new_status = JSON.parse(entire_status);
+    // A missing field (the job hash has expired) parses to null; there is
+    // nothing to merge the update into, and writing it would recreate the
+    // hash without a TTL.
+    var new_status = entire_status ? JSON.parse(entire_status) : null;
 
     // validate new_status and index
-    if (_.isUndefined(new_status)) {
+    if (!new_status) {
       logger.warn("hivtrace malformed status update: " + entire_status);
       return;
     }
@@ -324,6 +327,7 @@ hivtrace.prototype.onStatusUpdate = function(data, index) {
 
     // Publish updates for all statuses
     client.publish(self.id, str_redis_packet);
+    redisTtl.expireIfOrphaned(client, self.id);
 
     // Log status update on server
     self.log("status update", str_redis_packet);
@@ -395,6 +399,8 @@ hivtrace.prototype.onJobCreated = function(torque_id) {
   client.publish(self.id, str_redis_packet);
   client.hset(self.torque_id, "datamonkey_id", self.id);
   client.hset(self.torque_id, "type", self.type);
+  // See hyphyJob.onJobCreated: no TTL-less hashes for a job already expired.
+  redisTtl.expireIfOrphaned(client, self.id, self.torque_id);
   self.push_job_once(self.id);
 };
 

@@ -59,9 +59,14 @@ hyphyJob.prototype.attachSocket = function() {
 hyphyJob.prototype.init = function() {
   var self = this;
 
-  // store parameters in redis
-  logger.info(`Job ${self.id}: Storing parameters in redis`);
-  client.hset(self.id, "params", JSON.stringify(self.params));
+  // store parameters in redis. Not for a checkOnly poll: its params are the
+  // poll's, not the job's, and after the job's hash has expired the write
+  // recreated it (params only, no TTL), so it was kept forever. The poll's
+  // outcome (onComplete/onError/onStatusUpdate) writes whatever it needs.
+  if (!self.params["checkOnly"]) {
+    logger.info(`Job ${self.id}: Storing parameters in redis`);
+    client.hset(self.id, "params", JSON.stringify(self.params));
+  }
   
   logger.info(`Job ${self.id}: Attaching socket`);
   self.attachSocket();
@@ -244,6 +249,10 @@ hyphyJob.prototype.onJobCreated = function(torque_id) {
       client.hset(self.torque_id, "sequences", self.params.msa[0].sequences);
     }
   }
+  // A job already marked terminal (and then expired) must not come back as a
+  // job hash or scheduler-id hash with no TTL. See redisTtl.expireIfOrphaned.
+  // Issued after the writes above, so it sees both hashes.
+  redisTtl.expireIfOrphaned(client, self.id, self.torque_id);
   
   // Add to active jobs
   self.push_job_once(self.id);
@@ -350,6 +359,7 @@ hyphyJob.prototype.onStatusUpdate = function(data) {
     "current_status", self.current_status
   );
   client.publish(self.id, str_redis_packet);
+  redisTtl.expireIfOrphaned(client, self.id);
 
   // Log status update on server
   self.log("status update", str_redis_packet);
@@ -390,6 +400,7 @@ hyphyJob.prototype.onJobMetadata = function(data) {
       "metadata", str_redis_packet
     );
     client.publish(self.id, str_redis_packet);
+    redisTtl.expireIfOrphaned(client, self.id);
   }
 };
 
