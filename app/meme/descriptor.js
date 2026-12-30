@@ -10,7 +10,7 @@ const factory = require("../../lib/analysis-factory.js");
 const fs = require("fs");
 const utilities = require("../../lib/utilities");
 const logger = require("../../lib/logger").logger;
-const { normalizeMultipleHits } = require("../../lib/multiple-hits");
+const { checkMultihitFields } = require("../../lib/multiple-hits");
 
 const descriptor = {
   type: "meme",
@@ -24,12 +24,7 @@ const descriptor = {
   // raw params; in normal mode it is params.analysis (or params). This mirrors
   // the original meme.js branches.
   fields: function (self, params, src) {
-    // meme.sh passes this straight to HyPhy's --multiple-hits, which accepts
-    // only None, Double and Double+Triple. An unknown value is kept as given
-    // and refused by validate() below, so the job is never queued.
-    const multipleHits = normalizeMultipleHits(src.multiple_hits);
-    self.multiple_hits = multipleHits.error ? src.multiple_hits : multipleHits.value;
-    self.multiple_hits_error = multipleHits.error || null;
+    self.multiple_hits = src.multiple_hits || "None";
     self.site_multihit = src.site_multihit || "Estimate";
     self.rates = src.rates || 2;
     self.impute_states = src.impute_states || "No";
@@ -55,8 +50,12 @@ const descriptor = {
 
   // Refuse the submission before anything is queued. Returns an error message,
   // or null when the parameters are acceptable.
+  // meme.sh passes both straight to HyPhy, which accepts only fixed values.
   validate: function (self) {
-    return self.multiple_hits_error ? "MEME: " + self.multiple_hits_error : null;
+    return checkMultihitFields(self, "MEME", {
+      multipleHits: "multiple_hits",
+      siteMultihit: "site_multihit",
+    });
   },
 
   // Non-checkOnly side effects, reproducing the original meme.js constructor
