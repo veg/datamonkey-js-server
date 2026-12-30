@@ -284,10 +284,13 @@ hivtrace.prototype.onStatusUpdate = function(data, index) {
     //  'msg'    : msg
     //}
 
-    var new_status = JSON.parse(entire_status);
+    // A missing field (the job hash has expired) parses to null; there is
+    // nothing to merge the update into, and writing it would recreate the
+    // hash without a TTL.
+    var new_status = entire_status ? JSON.parse(entire_status) : null;
 
     // validate new_status and index
-    if (_.isUndefined(new_status)) {
+    if (!new_status) {
       logger.warn("hivtrace malformed status update: " + entire_status);
       return;
     }

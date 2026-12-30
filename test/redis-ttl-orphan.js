@@ -8,7 +8,8 @@ var should = require("should"),
   redis = require("redis"),
   config = require("../config.json"),
   redisTtl = require("../lib/redis-ttl.js"),
-  hyphyJob = require("../app/hyphyjob.js").hyphyJob;
+  hyphyJob = require("../app/hyphyjob.js").hyphyJob,
+  hivtrace = require("../app/hivtrace/hivtrace.js").hivtrace;
 
 var client = redis.createClient({ host: config.redis_host, port: config.redis_port });
 
@@ -187,6 +188,133 @@ describe("orphaned job hashes get the terminal TTL", function() {
         var j = job(id);
         j.onStatusUpdate({ status: "running" });
         j.onJobMetadata({ status: "running" });
+        settle(function() {
+          ttl(id, function(t) {
+            t.should.equal(-1);
+            done();
+          });
+        });
+      });
+    });
+  });
+
+  // The production sequence end to end: a live job is marked terminal (TTL
+  // set), its hash expires, and its still-running watcher writes again.
+  describe("terminal -> expiry -> watcher write", function() {
+    function liveJob(id, torque) {
+      var j = Object.create(hyphyJob.prototype);
+      j.id = id;
+      j.type = "gard";
+      j.torque_id = torque;
+      j.submit_type = "slurm";
+      j.push_job_once = function() {};
+      j.output_dir = require("os").tmpdir();
+      j.qsub_script_name = "gard.sh";
+      j.params = { msa: [{ sites: 10, sequences: 3 }] };
+      return j;
+    }
+
+    function terminalThenExpired(id, torque, cb) {
+      client.hset(id, "params", "{}", "status", "running", function() {
+        client.hset(torque, "datamonkey_id", id, function() {
+          // what onError does to a job it believes is finished
+          client.hset(id, "status", "error", function() {
+            redisTtl.expireTerminal(client, id, torque);
+            // let the terminal TTL run out
+            setTimeout(function() {
+              client.pexpire(id, 20, function() {
+                client.pexpire(torque, 20, function() {
+                  setTimeout(cb, 80);
+                });
+              });
+            }, 50);
+          });
+        });
+      });
+    }
+
+    it("hyphyJob status and job-created writes leave both hashes with a TTL", function(done) {
+      var id = key("seq");
+      var torque = "orphan-torque-seq-" + suffix;
+      keys.push(torque);
+      terminalThenExpired(id, torque, function() {
+        client.exists(id, function(e, n) {
+          n.should.equal(0); // expired, as in production
+          var j = liveJob(id, torque);
+          j.onStatusUpdate({ status: "running" });
+          j.onJobCreated({ torque_id: torque, status: "running", scheduler: "slurm" });
+          settle(function() {
+            ttl(id, function(t) {
+              t.should.be.within(1, redisTtl.TERMINAL_TTL_SECONDS);
+              ttl(torque, function(tt) {
+                tt.should.be.within(1, redisTtl.TERMINAL_TTL_SECONDS);
+                done();
+              });
+            });
+          });
+        });
+      });
+    });
+
+    it("does not expire a hash whose id was resubmitted (params written) before the check", function(done) {
+      var id = key("resubmit");
+      client.hset(id, "status update", "{}", function() {
+        // the resubmission's init writes params first
+        client.hset(id, "params", "{}", function() {
+          redisTtl.expireIfOrphaned(client, id, function(err, expired) {
+            should.not.exist(err);
+            expired.should.be.false();
+            ttl(id, function(t) {
+              t.should.equal(-1);
+              done();
+            });
+          });
+        });
+      });
+    });
+  });
+
+  describe("hivtrace", function() {
+    function trace(id) {
+      var h = Object.create(hivtrace.prototype);
+      h.id = id;
+      h.type = "hivtrace";
+      h.torque_id = "orphan-torque-hiv-" + suffix;
+      h.status_states = { PENDING: 1, RUNNING: 2, COMPLETED: 3 };
+      h.log = function() {};
+      return h;
+    }
+
+    it("a status update for an expired job does not recreate its hash (and does not throw)", function(done) {
+      var id = key("hiv-expired");
+      trace(id).onStatusUpdate({ index: 0, status: 2, msg: "" });
+      settle(function() {
+        client.exists(id, function(e, n) {
+          n.should.equal(0);
+          done();
+        });
+      });
+    });
+
+    it("a status update on an orphaned hash sets the terminal TTL", function(done) {
+      var id = key("hiv-orphan");
+      var phases = JSON.stringify([{ title: "a", status: 1 }, { title: "b", status: 1 }]);
+      client.hset(id, "complete phase status", phases, function() {
+        trace(id).onStatusUpdate({ index: 1, status: 2, msg: "" });
+        settle(function() {
+          ttl(id, function(t) {
+            t.should.be.within(1, redisTtl.TERMINAL_TTL_SECONDS);
+            done();
+          });
+        });
+      });
+    });
+
+    it("a status update on a live job's hash keeps no TTL", function(done) {
+      var id = key("hiv-live");
+      var phases = JSON.stringify([{ title: "a", status: 1 }]);
+      client.hset(id, "params", "{}", "complete phase status", phases, function() {
+        trace(id).onStatusUpdate({ index: 0, status: 2, msg: "" });
         settle(function() {
           ttl(id, function(t) {
             t.should.equal(-1);
