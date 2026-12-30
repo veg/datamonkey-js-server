@@ -137,7 +137,12 @@ describe("published results: spawn guard", function () {
       analysis: { _id: id }, msa: [{ _id: "m", nj: "(A,B);", gencodeid: 0 }], tree: "(A,B);"
     });
     should.not.exist(job.__inited);
-    emitted.should.eql([["script error", { error: "duplicate job id", id: id }]]);
+    emitted.should.eql([
+      [
+        "script error",
+        { type: "script error", id: id, error: "duplicate job id", message: "duplicate job id", details: "duplicate job id" }
+      ]
+    ]);
   });
 
   it("refuses to spawn a GARD job on a published id", async function () {

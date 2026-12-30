@@ -97,6 +97,19 @@ describe("multiple-hit options", function () {
       );
     });
 
+    it("BUSTED checks multihit, which the descriptor prefers over multiple_hits", function () {
+      validation
+        .validateAnalysisParams("busted", TREE, {
+          multihit: "Triple",
+          multiple_hits: "None",
+        })
+        .valid.should.be.false();
+      validation
+        .validateAnalysisParams("busted", TREE, { multihit: "Default" })
+        .errors.filter((e) => /multiple_hits/.test(e))
+        .should.be.empty();
+    });
+
     it("MEME and FEL refuse site_multihit None when multiple hits are on", function () {
       ["meme", "fel"].forEach(function (type) {
         validation
