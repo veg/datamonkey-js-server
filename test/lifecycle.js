@@ -138,7 +138,10 @@ describe("redis transient-data lifecycle (#453)", function() {
     var torque_id = "424243";
     seeded.push(id);
     seeded.push(torque_id);
-    client.hset(id, "status", "completed", function() {
+    // A resubmission goes through init(), which writes params before the
+    // job is created, so the resurrected hash carries params. (A hash without
+    // params is an orphan and gets the terminal TTL; see redis-ttl-orphan.js.)
+    client.hset(id, "params", "{}", "status", "completed", function() {
       client.hset(torque_id, "datamonkey_id", id, function() {
         client.expire(id, 600, function() {
           client.expire(torque_id, 600, function() {

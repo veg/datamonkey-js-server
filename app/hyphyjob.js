@@ -226,6 +226,9 @@ hyphyJob.prototype.onJobCreated = function(torque_id) {
   client.hset(self.id, "status", status_update.status);
   client.hset(self.id, "scheduler", scheduler);
   client.publish(self.id, str_redis_packet);
+  // A job already marked terminal (and then expired) must not come back as a
+  // hash with no TTL. See redisTtl.expireIfOrphaned.
+  redisTtl.expireIfOrphaned(client, self.id);
   
   // Store cross-references in a single hset call to avoid errors
   client.hset(
@@ -350,6 +353,7 @@ hyphyJob.prototype.onStatusUpdate = function(data) {
     "current_status", self.current_status
   );
   client.publish(self.id, str_redis_packet);
+  redisTtl.expireIfOrphaned(client, self.id);
 
   // Log status update on server
   self.log("status update", str_redis_packet);
@@ -390,6 +394,7 @@ hyphyJob.prototype.onJobMetadata = function(data) {
       "metadata", str_redis_packet
     );
     client.publish(self.id, str_redis_packet);
+    redisTtl.expireIfOrphaned(client, self.id);
   }
 };
 

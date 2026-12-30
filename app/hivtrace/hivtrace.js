@@ -324,6 +324,7 @@ hivtrace.prototype.onStatusUpdate = function(data, index) {
 
     // Publish updates for all statuses
     client.publish(self.id, str_redis_packet);
+    redisTtl.expireIfOrphaned(client, self.id);
 
     // Log status update on server
     self.log("status update", str_redis_packet);
