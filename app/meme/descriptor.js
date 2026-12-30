@@ -10,6 +10,7 @@ const factory = require("../../lib/analysis-factory.js");
 const fs = require("fs");
 const utilities = require("../../lib/utilities");
 const logger = require("../../lib/logger").logger;
+const { checkMultihitFields } = require("../../lib/multiple-hits");
 
 const descriptor = {
   type: "meme",
@@ -45,6 +46,16 @@ const descriptor = {
         self.nj = self.params.nj || self.params.tree || "";
       }
     }
+  },
+
+  // Refuse the submission before anything is queued. Returns an error message,
+  // or null when the parameters are acceptable.
+  // meme.sh passes both straight to HyPhy, which accepts only fixed values.
+  validate: function (self) {
+    return checkMultihitFields(self, "MEME", {
+      multipleHits: "multiple_hits",
+      siteMultihit: "site_multihit",
+    });
   },
 
   // Non-checkOnly side effects, reproducing the original meme.js constructor

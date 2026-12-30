@@ -9,7 +9,11 @@ const apps = Array(number_of_processes)
       name: "datamonkey:"+port,
       script: "./server.js",
       watch: false,
-      args: ["-p", port]
+      args: ["-p", port],
+      // Jobs inherit this environment. Uncomment if the compute nodes have no
+      // `node` on PATH (AxoMEME runs as a Node CLI there); the path must be
+      // visible from the compute nodes.
+      // env: { AXOMEME_NODE_BIN: "/shared/path/to/node" },
     }
   });
 

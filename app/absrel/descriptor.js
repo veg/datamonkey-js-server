@@ -7,6 +7,7 @@
  */
 
 const factory = require("../../lib/analysis-factory.js");
+const { checkMultihitFields } = require("../../lib/multiple-hits");
 const fs = require("fs");
 const utilities = require("../../lib/utilities");
 const logger = require("../../lib/logger").logger;
@@ -18,6 +19,12 @@ const descriptor = {
   suffixes: { short: "absrel", results: "ABSREL", progress: "absrel" },
   procsKey: "absrel_procs",
   walltimeKey: "absrel_walltime",
+
+  // The wrapper passes the multiple-hit options straight to HyPhy, which
+  // accepts only fixed values; refuse anything else before queueing.
+  validate: function (self) {
+    return checkMultihitFields(self, "aBSREL", { multipleHits: "multiple_hits" });
+  },
 
   // Set analysis-specific self.<field> values. In checkOnly mode `src` is the
   // raw params; in normal mode it is params.analysis (or params). This mirrors

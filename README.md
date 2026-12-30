@@ -52,6 +52,10 @@ Installation should be fairly straightforward as long as the dependencies are me
 * `npm install`
 * `pm2 start pm2.config.js`
 
+### Environment variables
+
+  - `AXOMEME_NODE_BIN` - Path to a `node` binary for AxoMEME jobs, which run as a Node CLI on the compute node. Jobs inherit the server's environment (`--export=ALL`), so set it in the server's environment, e.g. the `env` block of `pm2.config.js`. It must be a path the compute nodes can see. If it is unset, the job uses `node` on the compute node's `PATH`; with neither, the job fails with a message saying so.
+
 Note: The `make install` command will automatically set up the Julia environment for difFUBAR analysis. If you need to set up only the Julia environment, you can run `make julia` separately.
 
 ## Tests

@@ -85,7 +85,30 @@ echo "MAX_SPECIES: '$MAX_SPECIES'"
 echo "REFERENCE_SEQUENCE: '$REFERENCE_SEQUENCE'"
 echo "GENETIC_CODE: '$GENETIC_CODE'"
 
-NODE_BIN=$(command -v node || echo /usr/local/bin/node)
+# AxoMEME runs as a Node CLI on the compute node, so it needs a node binary
+# there. AXOMEME_NODE_BIN (inherited through --export=ALL from the server's
+# environment) names one explicitly, for clusters whose compute nodes have no
+# node on PATH; it must be a path the compute nodes can see. The old fallback
+# to /usr/local/bin/node failed with a bare "No such file or directory" on
+# nodes where that path does not exist.
+NODE_BIN=""
+if [ -n "${AXOMEME_NODE_BIN:-}" ]; then
+  if [ -x "$AXOMEME_NODE_BIN" ]; then
+    NODE_BIN="$AXOMEME_NODE_BIN"
+  else
+    echo "WARNING: AXOMEME_NODE_BIN='$AXOMEME_NODE_BIN' is not executable on $(hostname); trying PATH" >&2
+  fi
+fi
+if [ -z "$NODE_BIN" ]; then
+  NODE_BIN=$(command -v node || true)
+fi
+if [ -z "$NODE_BIN" ]; then
+  MSG="AxoMEME could not start: no node binary on compute node $(hostname). Put node on PATH on the compute nodes, or set AXOMEME_NODE_BIN in the server's environment to a node binary the compute nodes can see."
+  echo "$MSG" >&2
+  echo "$MSG" > "$PROGRESS_FILE"
+  echo "Error" > "$STATUS_FILE"
+  exit 1
+fi
 echo "NODE_BIN: '$NODE_BIN'"
 
 echo "$NODE_BIN $CWD/../../lib/axomeme/cli.js --alignment $FN --tree $TREE_FN --output $RESULTS_FN --call-mode $CALL_MODE --max-species $MAX_SPECIES --reference-sequence $REFERENCE_SEQUENCE --threads $PROCS > \"$PROGRESS_FILE\""

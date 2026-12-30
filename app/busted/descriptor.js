@@ -11,6 +11,7 @@
  */
 
 const factory = require("../../lib/analysis-factory.js");
+const { checkMultihitFields } = require("../../lib/multiple-hits");
 const fs = require("fs");
 const utilities = require("../../lib/utilities");
 const logger = require("../../lib/logger").logger;
@@ -44,6 +45,12 @@ const descriptor = {
   procsKey: "busted_procs",
   walltimeKey: "busted_walltime",
 
+  // The wrapper passes the multiple-hit options straight to HyPhy, which
+  // accepts only fixed values; refuse anything else before queueing.
+  validate: function (self) {
+    return checkMultihitFields(self, "BUSTED", { multipleHits: "multihit" });
+  },
+
   // Set analysis-specific self.<field> values. In checkOnly mode `src` is the
   // raw params; in normal mode it is params.analysis (or params). This mirrors
   // the original busted.js branches, where every field is read from that single
@@ -51,7 +58,12 @@ const descriptor = {
   fields: function (self, params, src) {
     self.ds_variation = synSubstitutionVar[src.ds_variation] || src.srv || "Yes";
     self.error_protection = boolToYesNo(src.error_protection || src.error_sink || false);
-    self.multihit = multihitVar[src.multihit] || src.multiple_hits || "None";
+    // An unrecognised `multihit` is kept as given (not dropped to "None") so
+    // validate() refuses it instead of silently running a different model.
+    self.multihit =
+      src.multihit !== undefined && src.multihit !== null && src.multihit !== ""
+        ? multihitVar[src.multihit] || src.multihit
+        : src.multiple_hits || "None";
     self.branches = src.branches || "All";
     self.rates = src.rates || 3;
     self.syn_rates = src.syn_rates || 3;

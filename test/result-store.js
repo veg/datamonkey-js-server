@@ -262,7 +262,12 @@ describe("result permalinks: spawn guard", function () {
     writeResult(id);
     const job = new fel(socket, ">A\nACGT\n>B\nACGT\n", params(id));
     should.not.exist(job.__inited);
-    emitted.should.eql([["script error", { error: "duplicate job id", id: id }]]);
+    emitted.should.eql([
+      [
+        "script error",
+        { type: "script error", id: id, error: "duplicate job id", message: "duplicate job id", details: "duplicate job id" }
+      ]
+    ]);
   });
 
   it("refuses a permalink id that is already running", function () {
